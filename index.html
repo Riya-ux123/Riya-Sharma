@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riya — Digital Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Syne+Mono&family=Clash+Display:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/TextPlugin.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root {
+  --bg: #020305;
+  --surface: #080b12;
+  --panel: rgba(10,14,24,0.85);
+  --border: rgba(255,255,255,0.06);
+  --border-glow: rgba(0,255,200,0.2);
+  --neon: #00ffc8;
+  --neon2: #ff2d78;
+  --neon3: #7b2fff;
+  --neon4: #ffaa00;
+  --white: #f0f4ff;
+  --dim: rgba(232, 234, 242, 0.88);
+  --mono: 'Syne Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: auto; }
+body { background: var(--bg); color: var(--white); font-family: var(--sans); overflow-x: hidden; cursor: none; }
+::-webkit-scrollbar { width: 2px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--neon); }
+
+#cursor-dot { position: fixed; width: 8px; height: 8px; background: var(--neon); border-radius: 50%; pointer-events: none; z-index: 99999; transform: translate(-50%,-50%); transition: transform 0.08s, width 0.2s, height 0.2s, background 0.2s; box-shadow: 0 0 12px var(--neon), 0 0 24px var(--neon); mix-blend-mode: screen; }
+#cursor-ring { position: fixed; width: 40px; height: 40px; border: 1px solid rgba(0,255,200,0.4); border-radius: 50%; pointer-events: none; z-index: 99998; transform: translate(-50%,-50%); transition: transform 0.15s cubic-bezier(0.175,0.885,0.32,1.275), width 0.3s, height 0.3s, border-color 0.3s; }
+#cursor-dot.hovered { width: 14px; height: 14px; background: var(--neon2); }
+#cursor-ring.hovered { width: 60px; height: 60px; border-color: var(--neon2); }
+.particle { position: fixed; border-radius: 50%; pointer-events: none; z-index: 99990; mix-blend-mode: screen; animation: particleFade 0.8s ease-out forwards; }
+@keyframes particleFade { from { opacity: 1; transform: translate(-50%,-50%) scale(1); } to { opacity: 0; transform: translate(-50%,-50%) scale(0); } }
+
+#webgl-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.7; }
+
+#preloader { position: fixed; inset: 0; background: var(--bg); z-index: 99000; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3rem; }
+.pre-count { font-family: var(--mono); font-size: clamp(4rem,15vw,12rem); color: var(--neon); line-height: 1; letter-spacing: -0.05em; text-shadow: 0 0 40px var(--neon), 0 0 80px var(--neon); }
+.pre-bar-track { width: min(400px,70vw); height: 1px; background: rgba(255,255,255,0.08); }
+.pre-bar-fill { height: 100%; background: var(--neon); width: 0; }
+.pre-label { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.5em; color: var(--dim); text-transform: uppercase; }
+
+#nav { position: fixed; top: 0; left: 0; right: 0; z-index: 900; padding: 2rem 3rem; display: flex; justify-content: space-between; align-items: center; mix-blend-mode: difference; }
+.nav-brand { font-family: var(--mono); font-size: 0.85rem; letter-spacing: 0.3em; color: var(--white); text-decoration: none; text-transform: uppercase; }
+.nav-items { display: flex; gap: 2.5rem; list-style: none; }
+.nav-items a { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.3em; color: var(--dim); text-decoration: none; text-transform: uppercase; transition: color 0.3s; position: relative; }
+.nav-items a::after { content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 1px; background: var(--neon); transition: width 0.3s; }
+.nav-items a:hover { color: var(--neon); }
+.nav-items a:hover::after { width: 100%; }
+
+#hero { position: relative; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 0 3rem; z-index: 10; overflow: hidden; }
+.hero-scanlines { position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px); }
+.hero-content { position: relative; z-index: 2; max-width: 1400px; }
+.hero-eyebrow { font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.6em; color: var(--neon); text-transform: uppercase; margin-bottom: 2rem; display: flex; align-items: center; gap: 1rem; opacity: 0; }
+.hero-eyebrow::before { content: ''; width: 40px; height: 1px; background: var(--neon); box-shadow: 0 0 8px var(--neon); }
+
+.hero-title { font-size: clamp(2.4rem, 6.5vw, 7.5rem); font-weight: 800; line-height: 0.92; letter-spacing: -0.03em; overflow: hidden; }
+.hero-title .line { display: block; overflow: hidden; }
+.hero-title .word { display: inline-block; transform: translateY(120%); }
+.hero-title .neon-word { color: transparent; -webkit-text-stroke: 1px var(--neon); filter: drop-shadow(0 0 8px var(--neon)); }
+.hero-title .dash-word { color: var(--neon2); }
+
+.hero-sub { margin-top: 3rem; max-width: 50ch; opacity: 0; font-size: clamp(1rem, 1.7vw, 1.25rem); line-height: 1.8; color: var(--dim); font-weight: 300; }
+.hero-cta { margin-top: 3.5rem; display: flex; gap: 1.5rem; align-items: center; opacity: 0; }
+.btn-glow { font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.35em; text-transform: uppercase; text-decoration: none; padding: 1rem 2.5rem; border: 1px solid var(--neon); color: var(--neon); background: transparent; cursor: none; position: relative; overflow: hidden; transition: color 0.3s; }
+.btn-glow::before { content: ''; position: absolute; inset: 0; background: var(--neon); transform: scaleX(0); transform-origin: left; transition: transform 0.4s cubic-bezier(0.76,0,0.24,1); z-index: -1; }
+.btn-glow:hover { color: var(--bg); }
+.btn-glow:hover::before { transform: scaleX(1); }
+.hero-scroll-hint { position: absolute; bottom: 3rem; left: 3rem; z-index: 2; font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.5em; color: var(--dim); text-transform: uppercase; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; opacity: 0; }
+.scroll-ticker { width: 1px; height: 60px; background: linear-gradient(to bottom, var(--neon), transparent); animation: tickerAnim 2s ease infinite; }
+@keyframes tickerAnim { 0%,100% { transform: scaleY(1); opacity: 0.4; } 50% { transform: scaleY(1.4); opacity: 1; } }
+.hero-num { position: absolute; right: 3rem; bottom: 3rem; z-index: 2; font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.4em; color: rgba(0,255,200,0.45); text-transform: uppercase; opacity: 0; }
+.glitch-wrapper { position: relative; display: inline-block; }
+.glitch-wrapper::before, .glitch-wrapper::after { content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; overflow: hidden; pointer-events: none; }
+.glitch-wrapper::before { color: var(--neon2); animation: glitch1 4s infinite; clip-path: polygon(0 0, 100% 0, 100% 33%, 0 33%); transform: translateX(-2px); }
+.glitch-wrapper::after { color: var(--neon3); animation: glitch2 4s infinite 0.5s; clip-path: polygon(0 66%, 100% 66%, 100% 100%, 0 100%); transform: translateX(2px); }
+@keyframes glitch1 { 0%,90%,100% { transform: translateX(-2px) scaleX(1); opacity: 0; } 91% { transform: translateX(4px) scaleX(1.01); opacity: 0.6; } 93% { transform: translateX(-4px) scaleX(0.99); opacity: 0.4; } 95% { transform: translateX(0px); opacity: 0; } }
+@keyframes glitch2 { 0%,88%,100% { transform: translateX(2px); opacity: 0; } 89% { transform: translateX(-6px); opacity: 0.5; } 92% { transform: translateX(3px); opacity: 0.3; } 94% { transform: translateX(0); opacity: 0; } }
+
+.marquee-bar { position: relative; z-index: 10; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: rgba(0,255,200,0.03); padding: 1rem 0; overflow: hidden; }
+.marquee-track { display: flex; gap: 3rem; white-space: nowrap; animation: marqueeScroll 20s linear infinite; }
+.marquee-item { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.4em; text-transform: uppercase; color: var(--neon); display: flex; align-items: center; gap: 1.5rem; }
+.marquee-sep { width: 4px; height: 4px; background: var(--neon2); border-radius: 50%; }
+@keyframes marqueeScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+section { position: relative; z-index: 10; }
+.section-label { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.5em; color: var(--neon); text-transform: uppercase; display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.section-label::before { content: '//'; opacity: 0.5; }
+.section-num { font-family: var(--mono); font-size: 0.72rem; color: rgba(255,255,255,0.25); letter-spacing: 0.3em; margin-bottom: 0.5rem; }
+
+#journal { padding: 10rem 3rem; }
+.journal-heading { font-size: clamp(3rem, 8vw, 8rem); font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; margin-bottom: 5rem; overflow: hidden; }
+.journal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; }
+.j-card { position: relative; cursor: none; overflow: hidden; aspect-ratio: 3/4; background: var(--surface); }
+
+.j-card-bg {
+  position: absolute; inset: 0;
+  transition: transform 0.7s cubic-bezier(0.25,0.46,0.45,0.94);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.j-card:hover .j-card-bg { transform: scale(1.08); }
+.j-card-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(2,3,5,0.98) 0%, rgba(2,3,5,0.4) 50%, transparent 100%); transition: background 0.4s; }
+.j-card:hover .j-card-overlay { background: linear-gradient(to top, rgba(2,3,5,0.95) 0%, rgba(2,3,5,0.6) 60%, rgba(0,255,200,0.05) 100%); }
+.j-card-glitch-layer { position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen; transition: opacity 0.3s; pointer-events: none; background-size: cover; background-position: center; }
+.j-card:hover .j-card-glitch-layer { opacity: 0.08; animation: cardGlitch 0.5s steps(2) forwards; }
+@keyframes cardGlitch { 0% { transform: translate(0,0) skewX(0); filter: hue-rotate(0deg); } 20% { transform: translate(-3px,1px) skewX(1deg); filter: hue-rotate(90deg); } 40% { transform: translate(3px,-1px) skewX(-1deg); filter: hue-rotate(180deg); } 60% { transform: translate(-2px,2px) skewX(0.5deg); filter: hue-rotate(270deg); } 80% { transform: translate(2px,-2px) skewX(-0.5deg); filter: hue-rotate(360deg); } 100% { transform: translate(0,0) skewX(0); filter: hue-rotate(0deg); } }
+.j-card-body { position: absolute; bottom: 0; left: 0; right: 0; padding: 2.5rem 2rem; transform: translateY(20px); transition: transform 0.4s ease; }
+.j-card:hover .j-card-body { transform: translateY(0); }
+.j-card-week { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.4em; text-transform: uppercase; color: var(--neon); margin-bottom: 0.6rem; }
+.j-card-title { font-size: clamp(1.1rem, 2.5vw, 1.8rem); font-weight: 700; line-height: 1.2; margin-bottom: 0.8rem; }
+.j-card-preview { font-family: var(--mono); font-size: 0.82rem; line-height: 1.7; color: var(--dim); font-weight: 300; max-width: 40ch; transform: translateY(10px); opacity: 0; transition: transform 0.4s 0.05s ease, opacity 0.4s 0.05s ease; }
+.j-card:hover .j-card-preview { transform: translateY(0); opacity: 1; }
+.j-card-open { position: absolute; top: 1.5rem; right: 1.5rem; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--neon); border: 1px solid rgba(0,255,200,0.3); padding: 0.4rem 0.9rem; opacity: 0; transform: translateY(-10px); transition: opacity 0.3s 0.1s, transform 0.3s 0.1s, background 0.2s; }
+.j-card:hover .j-card-open { opacity: 1; transform: translateY(0); }
+.j-card.featured { grid-column: span 2; aspect-ratio: 16/9; }
+
+/* ══ LIGHTBOX ══ */
+#lightbox { position: fixed; inset: 0; z-index: 9999; background: var(--bg); opacity: 0; visibility: hidden; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; transition: opacity 0.4s, visibility 0.4s; }
+#lightbox.active { opacity: 1; visibility: visible; }
+.lb-image-panel { position: relative; height: 100vh; overflow: hidden; background: var(--surface); }
+.lb-image-inner { width: 100%; height: 100%; background-size: cover; background-position: center; transform: scale(1.08); transition: transform 0.9s cubic-bezier(0.25,0.46,0.45,0.94); filter: brightness(0.75) contrast(1.1) saturate(0.9); }
+#lightbox.active .lb-image-inner { transform: scale(1); }
+
+.lb-change-hint { 
+  position: absolute; bottom: 0; left: 0; right: 0; 
+  padding: 1rem 1.5rem;
+  background: rgba(2,3,5,0.8);
+  border-top: 1px solid rgba(0,255,200,0.15);
+  font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.4em; 
+  color: rgba(0,255,200,0.55); text-transform: uppercase; text-align: center;
+}
+.lb-change-hint code { color: rgba(0,255,200,0.8); }
+
+.lb-text-panel { height: 100vh; overflow-y: auto; padding: 8rem 4rem 8rem 5rem; display: flex; flex-direction: column; justify-content: center; }
+.lb-close { position: fixed; top: 2rem; right: 2rem; z-index: 10000; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--neon); border: 1px solid var(--border-glow); padding: 0.6rem 1.2rem; cursor: pointer; background: rgba(2,3,5,0.9); transition: background 0.3s, color 0.3s; }
+.lb-close:hover { background: var(--neon); color: var(--bg); }
+.lb-week { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.5em; color: var(--neon); text-transform: uppercase; margin-bottom: 1.5rem; }
+.lb-title { font-size: clamp(2rem,5vw,4.5rem); font-weight: 800; line-height: 1; margin-bottom: 2.5rem; }
+
+/* ══════════════════════════════════════════════
+   FIXED: lb-body — white colour, bada font size
+   ══════════════════════════════════════════════ */
+.lb-body {
+  font-family: var(--mono);
+  font-size: 1.05rem;          /* ← pehle 0.78rem tha, ab bada */
+  line-height: 2;
+  color: var(--white);         /* ← pehle var(--dim) tha — ab pure white */
+  font-weight: 300;
+  margin-bottom: 2rem;
+}
+.lb-body p {
+  color: var(--white);         /* ← paragraph text white */
+  font-size: 1.05rem;          /* ← size consistent */
+  line-height: 2;
+  margin-bottom: 1.5em;
+}
+.lb-body p + p { margin-top: 0; } /* gap already handled above */
+
+.lb-meta { display: flex; gap: 2rem; margin-top: 3rem; flex-wrap: wrap; }
+.lb-tag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.3em; text-transform: uppercase; border: 1px solid var(--border); color: var(--dim); padding: 0.4rem 1rem; }
+
+/* ══ GALLERY ══ */
+#gallery { padding: 10rem 3rem; overflow: hidden; }
+.gallery-heading { font-size: clamp(3rem, 8vw, 8rem); font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; margin-bottom: 6rem; }
+.masonry-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: auto; gap: 1.5px; }
+.masonry-item { position: relative; overflow: hidden; cursor: none; background: var(--surface); }
+.masonry-item:nth-child(1) { grid-row: span 2; }
+.masonry-item:nth-child(4) { grid-row: span 2; grid-column: span 2; }
+.masonry-item:nth-child(7) { grid-column: span 2; }
+
+.masonry-img { 
+  width: 100%; height: 100%; min-height: 250px; 
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+  transition: transform 0.7s cubic-bezier(0.25,0.46,0.45,0.94), filter 0.5s; 
+  filter: brightness(0.75) saturate(0.8) contrast(1.05); 
+}
+.masonry-item:hover .masonry-img { transform: scale(1.06); filter: brightness(0.6) saturate(1.2) contrast(1.1); }
+.masonry-item::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(0,255,200,0.15) 0%, transparent 60%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.masonry-item:hover::after { opacity: 1; }
+.masonry-caption { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 1.8rem; opacity: 0; transition: opacity 0.4s; background: linear-gradient(to top, rgba(2,3,5,0.9) 0%, transparent 60%); }
+.masonry-item:hover .masonry-caption { opacity: 1; }
+.masonry-caption-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.3rem; }
+.masonry-caption-sub { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.3em; color: var(--neon); text-transform: uppercase; }
+.masonry-click-hint { position: absolute; top: 1rem; right: 1rem; font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.35em; text-transform: uppercase; color: var(--neon); border: 1px solid rgba(0,255,200,0.25); padding: 0.3rem 0.7rem; opacity: 0; transform: translateY(-6px); transition: opacity 0.3s, transform 0.3s; pointer-events: none; }
+.masonry-item:hover .masonry-click-hint { opacity: 1; transform: translateY(0); }
+
+.gal-1 { background-color: #0f0820; }
+.gal-2 { background-color: #071520; }
+.gal-3 { background-color: #1a0808; }
+.gal-4 { background-color: #071510; }
+.gal-5 { background-color: #15150a; }
+.gal-6 { background-color: #08082a; }
+.gal-7 { background-color: #200810; }
+.gal-8 { background-color: #082020; }
+
+/* ══ THOUGHTS ══ */
+#thoughts { padding: 12rem 3rem; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+.thoughts-container { max-width: 900px; }
+.thoughts-overline { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.6em; color: var(--neon2); text-transform: uppercase; margin-bottom: 3rem; }
+.thought-block { margin-bottom: 5rem; opacity: 0; transform: translateY(60px); }
+.thought-block.revealed { opacity: 1; transform: translateY(0); transition: opacity 0.9s ease, transform 0.9s ease; }
+.thought-number { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.4em; color: rgba(255,255,255,0.3); margin-bottom: 1rem; }
+.thought-text { font-size: clamp(1.8rem, 4vw, 3.5rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+.thought-text .highlight { color: var(--neon4); }
+.thought-text .stroke { color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.3); }
+.thought-body { font-family: var(--mono); font-size: 1rem; line-height: 2; color: var(--white); max-width: 60ch; margin-top: 1.5rem; }
+
+/* ══ ABOUT ══ */
+#about { padding: 10rem 3rem; }
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8rem; align-items: center; max-width: 1200px; }
+.about-portrait { position: relative; aspect-ratio: 3/4; background: radial-gradient(ellipse at 40% 40%, #0f0f2e 0%, #020305 100%); overflow: hidden; }
+.portrait-glow { position: absolute; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(0,255,200,0.15) 0%, transparent 70%); animation: portraitFloat 6s ease-in-out infinite; left: 50%; top: 30%; transform: translate(-50%,-50%); }
+@keyframes portraitFloat { 0%,100% { transform: translate(-50%,-50%) scale(1); opacity: 0.5; } 50% { transform: translate(-50%,-60%) scale(1.3); opacity: 1; } }
+.portrait-initials { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(6rem, 15vw, 12rem); font-weight: 800; letter-spacing: -0.05em; color: rgba(255,255,255,0.03); }
+.portrait-scan { position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(to right, transparent, var(--neon), transparent); animation: scanLine 4s linear infinite; opacity: 0.4; }
+@keyframes scanLine { from { top: 0; } to { top: 100%; } }
+.portrait-corner { position: absolute; width: 30px; height: 30px; border-color: rgba(0,255,200,0.3); }
+.portrait-corner.tl { top: 1rem; left: 1rem; border-top: 1px solid; border-left: 1px solid; }
+.portrait-corner.tr { top: 1rem; right: 1rem; border-top: 1px solid; border-right: 1px solid; }
+.portrait-corner.bl { bottom: 1rem; left: 1rem; border-bottom: 1px solid; border-left: 1px solid; }
+.portrait-corner.br { bottom: 1rem; right: 1rem; border-bottom: 1px solid; border-right: 1px solid; }
+.portrait-label { position: absolute; bottom: 1.5rem; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.4em; color: rgba(0,255,200,0.5); text-transform: uppercase; white-space: nowrap; }
+.about-name { font-size: clamp(3rem, 6vw, 5.5rem); font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; margin-bottom: 2rem; }
+.about-name em { display: block; color: var(--neon); font-style: normal; }
+.about-bio { font-family: var(--mono); font-size: 0.92rem; line-height: 2; color: var(--white); max-width: 50ch; margin-bottom: 3rem; }
+.about-skills { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 2.5rem; }
+.skill-chip { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.25em; text-transform: uppercase; padding: 0.4rem 0.9rem; border: 1px solid var(--border); color: var(--dim); transition: border-color 0.3s, color 0.3s; }
+.skill-chip:hover { border-color: var(--neon); color: var(--neon); }
+.about-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.5rem; margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 2.5rem; }
+.stat-v { font-size: 2.5rem; font-weight: 800; color: var(--white); display: block; line-height: 1; }
+.stat-l { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.35em; color: var(--dim); display: block; margin-top: 0.4rem; text-transform: uppercase; }
+
+/* ══ CONTACT ══ */
+#contact { padding: 10rem 3rem 8rem; position: relative; overflow: hidden; }
+.contact-bg-word { position: absolute; font-size: clamp(8rem, 25vw, 22rem); font-weight: 800; letter-spacing: -0.04em; color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.03); top: 50%; left: 50%; transform: translate(-50%,-50%); pointer-events: none; user-select: none; white-space: nowrap; }
+.contact-title { font-size: clamp(3rem, 8vw, 8rem); font-weight: 800; line-height: 0.9; letter-spacing: -0.03em; margin-bottom: 5rem; }
+.contact-title em { color: var(--neon2); font-style: normal; }
+.contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6rem; align-items: start; }
+.contact-form { display: flex; flex-direction: column; gap: 1px; }
+.form-field { position: relative; background: var(--surface); overflow: hidden; }
+.form-field::after { content: ''; position: absolute; bottom: 0; left: 0; width: 0; height: 1px; background: var(--neon); transition: width 0.4s; }
+.form-field:focus-within::after { width: 100%; }
+.form-field input, .form-field textarea { width: 100%; padding: 1.4rem 1.5rem; background: transparent; border: none; outline: none; font-family: var(--mono); font-size: 0.88rem; color: var(--white); caret-color: var(--neon); cursor: none; }
+.form-field textarea { min-height: 150px; resize: none; }
+.form-field label { position: absolute; top: 1.4rem; left: 1.5rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.3em; color: var(--dim); text-transform: uppercase; pointer-events: none; transition: all 0.3s; z-index: 1; }
+.form-field input:focus ~ label, .form-field input:not(:placeholder-shown) ~ label, .form-field textarea:focus ~ label, .form-field textarea:not(:placeholder-shown) ~ label { top: 0.5rem; font-size: 0.5rem; color: var(--neon); }
+.form-field input::placeholder, .form-field textarea::placeholder { opacity: 0; }
+.btn-submit { font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.4em; text-transform: uppercase; padding: 1.3rem 3rem; background: var(--neon); color: var(--bg); border: none; cursor: none; position: relative; overflow: hidden; margin-top: 1px; transition: background 0.3s; }
+.btn-submit::after { content: '→ SEND MESSAGE'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--neon2); transform: translateX(-100%); transition: transform 0.4s cubic-bezier(0.76,0,0.24,1); }
+.btn-submit:hover::after { transform: translateX(0); }
+.contact-info { display: flex; flex-direction: column; gap: 3rem; padding-top: 1rem; }
+.contact-info-block .c-label { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.5em; color: var(--dim); text-transform: uppercase; margin-bottom: 0.7rem; }
+.contact-info-block .c-value { font-size: 1.1rem; font-weight: 600; color: var(--white); }
+.contact-info-block .c-value a { color: inherit; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.1); transition: border-color 0.3s, color 0.3s; }
+.contact-info-block .c-value a:hover { color: var(--neon); border-color: var(--neon); }
+.social-list { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 0.5rem; }
+.social-item { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.3em; text-transform: uppercase; text-decoration: none; color: var(--dim); border: 1px solid var(--border); padding: 0.6rem 1.1rem; transition: all 0.3s; position: relative; overflow: hidden; }
+.social-item::before { content: ''; position: absolute; inset: 0; background: var(--neon); transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.76,0,0.24,1); z-index: -1; }
+.social-item:hover { color: var(--bg); border-color: var(--neon); }
+.social-item:hover::before { transform: translateY(0); }
+
+footer { border-top: 1px solid var(--border); padding: 2rem 3rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; position: relative; z-index: 10; }
+.footer-copy { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.25em; color: rgba(255,255,255,0.35); text-transform: uppercase; }
+.footer-brand { font-family: var(--mono); font-size: 0.95rem; letter-spacing: 0.3em; color: rgba(255,255,255,0.25); text-transform: uppercase; }
+
+.float-el { position: fixed; pointer-events: none; z-index: 5; animation: floatAnim var(--dur,8s) ease-in-out infinite; opacity: var(--op,0.04); }
+@keyframes floatAnim { 0%,100% { transform: translateY(0) rotate(var(--rot,0deg)); } 50% { transform: translateY(var(--lift,-20px)) rotate(var(--rot2,5deg)); } }
+
+#progress-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9500; background: transparent; }
+#progress-fill { height: 100%; background: linear-gradient(to right, var(--neon), var(--neon2), var(--neon3)); width: 0%; transition: width 0.1s linear; box-shadow: 0 0 10px var(--neon); }
+
+@media (max-width: 900px) {
+  #hero, #journal, #gallery, #thoughts, #about, #contact { padding-left: 1.5rem; padding-right: 1.5rem; }
+  nav { padding: 1.5rem; }
+  .nav-items { display: none; }
+  .journal-grid { grid-template-columns: 1fr 1fr; }
+  .j-card.featured { grid-column: span 2; }
+  .masonry-grid { grid-template-columns: 1fr 1fr; }
+  .masonry-item:nth-child(4) { grid-column: span 1; }
+  .masonry-item:nth-child(7) { grid-column: span 1; }
+  .about-grid, .contact-grid { grid-template-columns: 1fr; gap: 4rem; }
+  #lightbox { grid-template-columns: 1fr; }
+  .lb-image-panel { height: 45vh; }
+  .lb-text-panel { height: auto; padding: 3rem 2rem; }
+  .lb-body { font-size: 0.95rem; }
+  .lb-body p { font-size: 0.95rem; }
+}
+@media (max-width: 580px) {
+  .journal-grid { grid-template-columns: 1fr; }
+  .j-card.featured { grid-column: span 1; aspect-ratio: 3/4; }
+  .masonry-grid { grid-template-columns: 1fr; }
+  .lb-body { font-size: 0.88rem; }
+  .lb-body p { font-size: 0.88rem; }
+}
+</style>
+</head>
+<body>
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<div id="cursor-dot"></div>
+<div id="cursor-ring"></div>
+<canvas id="webgl-canvas"></canvas>
+
+<div id="preloader">
+  <div class="pre-label">Inside my design journal</div>
+  <div class="pre-count" id="pre-count">0</div>
+  <div class="pre-bar-track"><div class="pre-bar-fill" id="pre-bar-fill"></div></div>
+  <div class="pre-label" id="pre-status">Loading Creativity...</div>
+</div>
+
+<nav id="nav">
+  <a href="#" class="nav-brand">Riya Digital Diary</a>
+  <ul class="nav-items">
+    <li><a href="#journal">Journal</a></li>
+    <li><a href="#gallery">Gallery</a></li>
+    <li><a href="#thoughts">Thoughts</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<section id="hero">
+  <div class="hero-scanlines"></div>
+  <div class="hero-content">
+    <div class="hero-eyebrow">Digital Journal — Est. 2025</div>
+    <h1 class="hero-title">
+      <span class="line"><span class="word">CREATIVE</span></span>
+      <span class="line"><span class="word glitch-wrapper neon-word" data-text="CHAOS">CHAOS</span><span class="word dash-word">&nbsp;—</span></span>
+      <span class="line"><span class="word">A DESIGN</span></span>
+      <span class="line"><span class="word">JOURNEY</span></span>
+    </h1>
+    <p class="hero-sub">A digital journal of ideas, experiments and visual explorations that reflect my creative journey.</p>
+    <div class="hero-cta">
+      <a href="#journal" class="btn-glow">Explore Journal</a>
+    </div>
+  </div>
+  <div class="hero-scroll-hint">
+    <div class="scroll-ticker"></div>
+    <span>Scroll to explore</span>
+  </div>
+  <div class="hero-num">RD — 2025 / V.01</div>
+</section>
+
+<div class="marquee-bar">
+  <div class="marquee-track">
+    <span class="marquee-item">Creative designs<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Design Psychology<span class="marquee-sep"></span></span>
+    <span class="marquee-item">User Experience<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Interaction design<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Design Insights &amp; Code<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Typography<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Design Thinking<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Creative Lab<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Digital Journal<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Interactive Design<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Design Experiments<span class="marquee-sep"></span></span>
+    <span class="marquee-item">UI Interface &amp; Code<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Typography<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Creative designs<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Design Psychology<span class="marquee-sep"></span></span>
+    <span class="marquee-item">User Experience<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Interaction design<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Design Insights &amp; Code<span class="marquee-sep"></span></span>
+    <span class="marquee-item">Typography<span class="marquee-sep"></span></span>
+  </div>
+</div>
+
+<section id="journal">
+  <div class="section-num">01 / 06</div>
+  <div class="section-label">Creative Journal</div>
+  <h2 class="journal-heading" id="journal-heading">EXPLORING THE DESIGN<br><span style="color:var(--neon)">WORLD</span></h2>
+  <div class="journal-grid">
+
+    <div class="j-card featured" onclick="openLightbox(0)">
+      <div class="j-card-bg" style="background-image:url('https://images.unsplash.com/photo-1561070791-2526d30994b5?w=1200&q=80')"></div>
+      <div class="j-card-glitch-layer" style="background-image:url('https://images.unsplash.com/photo-1561070791-2526d30994b5?w=1200&q=80')"></div>
+      <div class="j-card-overlay"></div>
+      <div class="j-card-open">Open →</div>
+      <div class="j-card-body">
+        <div class="j-card-week">Week 01 · Jan 06–12</div>
+        <div class="j-card-title">Understanding UI and UX</div>
+        <div class="j-card-preview">Design begins with understanding people. User experience defines how products feel.</div>
+      </div>
+    </div>
+
+    <div class="j-card" onclick="openLightbox(1)">
+      <div class="j-card-bg" style="background-image:url('https://images.unsplash.com/photo-1512758017271-d7b84c2113f1?w=800&q=80')"></div>
+      <div class="j-card-glitch-layer" style="background-image:url('https://images.unsplash.com/photo-1512758017271-d7b84c2113f1?w=800&q=80')"></div>
+      <div class="j-card-overlay"></div>
+      <div class="j-card-open">Open →</div>
+      <div class="j-card-body">
+        <div class="j-card-week">Week 01 · Jan 09</div>
+        <div class="j-card-title">Discovering User Needs</div>
+        <div class="j-card-preview">Great design starts with empathy. Understanding users leads to better solutions.</div>
+      </div>
+    </div>
+
+    <div class="j-card" onclick="openLightbox(2)">
+      <div class="j-card-bg" style="background-image:url('https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=800&q=80')"></div>
+      <div class="j-card-glitch-layer" style="background-image:url('https://images.unsplash.com/photo-1600132806370-bf17e65e942f?w=800&q=80')"></div>
+      <div class="j-card-overlay"></div>
+      <div class="j-card-open">Open →</div>
+      <div class="j-card-body">
+        <div class="j-card-week">Week 02 · Jan 13–19</div>
+        <div class="j-card-title">Learning Design Principles</div>
+        <div class="j-card-preview">Structure brings clarity to design. Good hierarchy guides user attention.</div>
+      </div>
+    </div>
+
+    <div class="j-card" onclick="openLightbox(3)">
+      <div class="j-card-bg" style="background-image:url('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&q=80')"></div>
+      <div class="j-card-glitch-layer" style="background-image:url('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&q=80')"></div>
+      <div class="j-card-overlay"></div>
+      <div class="j-card-open">Open →</div>
+      <div class="j-card-body">
+        <div class="j-card-week">Week 02 · Jan 17</div>
+        <div class="j-card-title">Exploring UX Design Laws</div>
+        <div class="j-card-preview">Human psychology shapes design decisions. UX laws explain user behavior.</div>
+      </div>
+    </div>
+
+    <div class="j-card" onclick="openLightbox(4)">
+      <div class="j-card-bg" style="background-image:url('https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=800&q=80')"></div>
+      <div class="j-card-glitch-layer" style="background-image:url('https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=800&q=80')"></div>
+      <div class="j-card-overlay"></div>
+      <div class="j-card-open">Open →</div>
+      <div class="j-card-body">
+        <div class="j-card-week">Week 03 · Jan 20–26</div>
+        <div class="j-card-title">Exploring Interface Components</div>
+        <div class="j-card-preview">Small elements create meaningful interactions. UI components shape user experiences.</div>
+      </div>
+    </div>
+
+    <div class="j-card" onclick="openLightbox(5)">
+      <div class="j-card-bg" style="background-image:url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&q=80')"></div>
+      <div class="j-card-glitch-layer" style="background-image:url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&q=80')"></div>
+      <div class="j-card-overlay"></div>
+      <div class="j-card-open">Open →</div>
+      <div class="j-card-body">
+        <div class="j-card-week">Week 03 · Jan 25</div>
+        <div class="j-card-title">Creative Design Experiments</div>
+        <div class="j-card-preview">Creativity drives innovation in design. Experimentation leads to new ideas</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- LIGHTBOX -->
+<div id="lightbox">
+  <div class="lb-close" onclick="closeLightbox()">✕ Close</div>
+  <div class="lb-image-panel" id="lb-image-panel">
+    <div class="lb-image-inner" id="lb-image-inner"></div>
+    <div class="lb-change-hint">To change this image: edit <code>entries[n].imageUrl</code> in the JS data array</div>
+  </div>
+  <div class="lb-text-panel">
+    <div class="lb-week" id="lb-week"></div>
+    <h2 class="lb-title" id="lb-title"></h2>
+    <div class="lb-body" id="lb-body"></div>
+    <div class="lb-meta" id="lb-meta"></div>
+  </div>
+</div>
+
+<!-- GALLERY -->
+<section id="gallery">
+  <div class="section-num">02 / 06</div>
+  <div class="section-label"> Design related Facts</div>
+  <h2 class="gallery-heading">VISUAL<br><span style="color:transparent;-webkit-text-stroke:1px rgba(255,255,255,0.2)">ARCHIVE</span></h2>
+  <div class="masonry-grid">
+
+    <div class="masonry-item" onclick="openGalleryLightbox(0)">
+      <div class="masonry-img gal-1" style="background-image:url('https://images.unsplash.com/photo-1550439062-609e1531270e?w=800&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">Users Decide in Seconds</div><div class="masonry-caption-sub">Series 01</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+    <div class="masonry-item" onclick="openGalleryLightbox(1)">
+      <div class="masonry-img gal-2" style="background-image:url('https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=800&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">Simple Interfaces Work Better</div><div class="masonry-caption-sub">Experiment 04</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+    <div class="masonry-item" onclick="openGalleryLightbox(2)">
+      <div class="masonry-img gal-3" style="background-image:url('https://images.unsplash.com/photo-1571867424488-4565932edb41?w=800&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">Colour Influences Users Behaviour</div><div class="masonry-caption-sub">Process 07</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+    <div class="masonry-item" onclick="openGalleryLightbox(3)">
+      <div class="masonry-img gal-4" style="background-image:url('https://images.unsplash.com/photo-1468436139062-f60a71c5c892?w=1200&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">White Space Improves Readability</div><div class="masonry-caption-sub">Archive 12</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+    <div class="masonry-item" onclick="openGalleryLightbox(4)">
+      <div class="masonry-img gal-5" style="background-image:url('https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">People Scan Instead Of Reading</div><div class="masonry-caption-sub">Series 02</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+    <div class="masonry-item" onclick="openGalleryLightbox(5)">
+      <div class="masonry-img gal-6" style="background-image:url('https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">Small Animations Improve Experience</div><div class="masonry-caption-sub">Study 09</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+    <div class="masonry-item" onclick="openGalleryLightbox(6)">
+      <div class="masonry-img gal-7" style="background-image:url('https://images.unsplash.com/photo-1432888498266-38ffec3eaf0a?w=1200&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">Familiar Design Feels Easier</div><div class="masonry-caption-sub">Experiment 11</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+    <div class="masonry-item" onclick="openGalleryLightbox(7)">
+      <div class="masonry-img gal-8" style="background-image:url('https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=800&q=80')"></div>
+      <div class="masonry-caption"><div class="masonry-caption-title">Good Design Often Feels Invisbile</div><div class="masonry-caption-sub">Archive 03</div></div>
+      <div class="masonry-click-hint">Open →</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- THOUGHTS -->
+<section id="thoughts">
+  <div class="section-num">03 / 06</div>
+  <div class="thoughts-overline">// Fragments of thought</div>
+  <div class="thoughts-container">
+    <div class="thought-block">
+      <div class="thought-number">001 ——</div>
+      <h3 class="thought-text">The brain prefers  <span class="highlight">  curved shapes </span> over sharped <span class="stroke">ones.</span></h3>
+      <p class="thought-body">Studies show that humans naturally feel safer around rounded shapes compared to sharp edges.
+That's why many modern interfaces use rounded buttons, cards, and icons.
+
+Curves feel friendly.
+Sharp edges feel risky. </p>
+    </div>
+    <div class="thought-block">
+      <div class="thought-number">002 ——</div>
+      <h3 class="thought-text"><span class="stroke">Too</span> many<span class="highlight">choices make </span> users choose nothing.</h3>
+      <p class="thought-body">This is called choice overload.
+When users see too many options, their brain struggles to decide and often leaves without choosing anything.
+
+Good design doesn't show everything.
+It shows just enough.</p>
+    </div>
+    <div class="thought-block">
+      <div class="thought-number">003 ——</div>
+      <h3 class="thought-text">Your eyes don't <span class="stroke">read</span> <span class="highlight">screens in</span> straight lines.</h3>
+      <p class="thought-body">People rarely read websites line by line.
+Instead, they scan content in patterns like the F-pattern or Z-pattern.
+
+Smart designers place important information where the eye naturally travels</p>
+    </div>
+    <div class="thought-block">
+      <div class="thought-number">004 ——</div>
+      <h3 class="thought-text">Perfect <span class="highlight">alignment</span> makes designs <span class="stroke">feels trusthworthy.</span></h3>
+      <p class="thought-body">Even when users can't explain why, they subconsciously trust layouts that are cleanly aligned.
+Misaligned elements create a small sense of disorder in the brain.
+
+Alignment isn't just aesthetics — it's psychology.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="section-num">04 / 06</div>
+  <div class="section-label">About</div>
+  <div class="about-grid">
+    <div class="about-portrait" id="about-portrait">
+      <div class="portrait-glow"></div>
+      <div class="portrait-initials">AX</div>
+      <div class="portrait-scan"></div>
+      <div class="portrait-corner tl"></div>
+      <div class="portrait-corner tr"></div>
+      <div class="portrait-corner bl"></div>
+      <div class="portrait-corner br"></div>
+      <div class="portrait-label">Alex Xander — Creative Director</div>
+    </div>
+    <div class="about-text">
+      <h2 class="about-name">Riya<br><em>Sharma</em></h2>
+      <p class="about-bio">Hello! My name is Riya Sharma. I am a creative and curious person who enjoys exploring new ideas and expressing them through design and creativity. I like observing the world around me because small details often inspire my work..<br><br>I am currently learning about design, user experience, and creative thinking. I believe creativity is not only about making things look good, but also about solving problems and making experiences better for people.
+
+This creative journal represents my thoughts, ideas, and learning journey. Each page reflects my creativity, observations, and growth. ✨.</p>
+      <div class="about-skills">
+        <span class="skill-chip">UX Researcher</span>
+        <span class="skill-chip">Canva</span>
+        <span class="skill-chip">Photoshop</span>
+        <span class="skill-chip">Figma</span>
+        <span class="skill-chip">HTML</span>
+        <span class="skill-chip">Three.js</span>
+        <span class="skill-chip">CSS</span>
+        <span class="skill-chip">Illustrator</span>
+      </div>
+      <div class="about-stats">
+        <div><span class="stat-v">1+</span><span class="stat-l">Years</span></div>
+        <div><span class="stat-v">12</span><span class="stat-l">Projects</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="contact-bg-word">CONTACT</div>
+  <div class="section-num">05 / 06</div>
+  <div class="section-label">Get in Touch</div>
+  <h2 class="contact-title">LET'S<br><em>BUILD</em><br>SOMETHING</h2>
+  <div class="contact-grid">
+    <form class="contact-form" onsubmit="return false;">
+      <div class="form-field"><input type="text" id="name" placeholder="x"><label for="name">Your Name</label></div>
+      <div class="form-field"><input type="email" id="email" placeholder="x"><label for="email">Email Address</label></div>
+      <div class="form-field"><input type="text" id="subject" placeholder="x"><label for="subject">Subject</label></div>
+      <div class="form-field"><textarea id="message" placeholder="x"></textarea><label for="message">Message</label></div>
+      <button class="btn-submit" type="submit">Send Message</button>
+    </form>
+    <div class="contact-info">
+      <div class="contact-info-block"><div class="c-label">Email</div><div class="c-value"><a href="mailto:hello@axiom.studio">hello@riya.sharma</a></div></div>
+      <div class="contact-info-block"><div class="c-label">Location</div><div class="c-value">Dehradun / Online</div></div>
+      <div class="contact-info-block"><div class="c-label">Availability</div><div class="c-value" style="color:var(--neon)">Open to projects →</div></div>
+      <div class="contact-info-block">
+        <div class="c-label">Find me</div>
+        <div class="social-list">
+          <a href="#" class="social-item">Instagram</a>
+          <a href="#" class="social-item">Behance</a>
+          <a href="#" class="social-item">LinkedIn</a>
+          <a href="#" class="social-item">GitHub</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p class="footer-copy">© 2025 Riya Digital Diary — All rights reserved</p>
+  <div class="footer-brand">CREATIVE CHAOS</div>
+</footer>
+
+<script>
+gsap.registerPlugin(ScrollTrigger, TextPlugin);
+
+const entries = [
+  { week:'Week 01 · Jan 06–12, 2026', title:'Understanding UI and UX',
+    imageUrl:'https://images.unsplash.com/photo-1581291518857-4e27b48ff24e?w=1200&q=80',
+    tags:['Interface','Experience','Visual Elements'],
+    body:`<p>UI (User Interface) and UX (User Experience) are the foundation of digital product design. UI refers to the visual elements that users see on the screen, such as buttons, colors, icons, typography, and layout. UX, on the other hand, focuses on how users interact with a product and how smooth or enjoyable that experience feels. A product might look visually beautiful, but if users cannot easily understand how to use it, the design fails. Good design balances both usability and aesthetics. This week helped me understand that UI and UX are closely connected and both are necessary for creating meaningful digital experiences.</p>`},
+
+  { week:'Week 01 · Jan 09, 2026', title:'Discovering User Needs',
+    imageUrl:'https://images.unsplash.com/photo-1552664730-d307ca884978?w=1200&q=80',
+    tags:['Interviews','Surveys','Observation'],
+    body:`<p>One of the most important aspects of UX design is understanding the user. Designers must know who their users are, what problems they face, and what they expect from a product. User research helps designers gather this information through methods such as surveys, interviews, and observation. By studying user behavior, designers can identify pain points and design solutions that make tasks easier and more efficient. This week helped me realize that design is not only about creativity but also about solving real problems that people experience when using digital products.</p>`},
+
+  { week:'Week 02 · Jan 13–19, 2026', title:'Learning Design Principles',
+    imageUrl:'https://images.unsplash.com/photo-1586717791821-3f44a563fa4c?w=1200&q=80',
+    tags:['Structure','Layout','Principles'],
+    body:`<p>Design principles such as visual hierarchy, alignment, contrast, and balance help designers organize information effectively. Visual hierarchy ensures that the most important elements are seen first by the user. Alignment creates order and consistency within a layout. Contrast helps highlight important information and improves readability. Balance ensures that the design feels stable and visually pleasing. Without these principles, interfaces can look cluttered and confusing. Learning these principles helped me understand how thoughtful design decisions can make interfaces more intuitive and user-friendly.</p>`},
+
+  { week:'Week 02 · Jan 17, 2026', title:'Exploring UX design laws',
+    imageUrl:'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=1200&q=80',
+    tags:['UX Laws','Interaction','Easy use'],
+    body:`<p>UX design laws are psychological principles that help designers understand how users interact with digital interfaces. For example, Hick's Law states that the more choices users have, the longer it takes them to make a decision. Fitts's Law explains that buttons and interactive elements should be easy to reach and large enough to click comfortably. Jakob's Law suggests that users prefer interfaces that work similarly to other familiar websites and applications. Understanding these laws helps designers create interfaces that feel natural and easy to use.</p>`},
+
+  { week:'Week 03 · Jan 20–26, 2026', title:'Exploring design components',
+    imageUrl:'https://images.unsplash.com/photo-1545235617-9465d2a55698?w=1200&q=80',
+    tags:['Digital Interface','Components','Elements'],
+    body:`<p>Digital interfaces are made up of multiple components such as buttons, navigation bars, cards, forms, icons, and menus. Each of these elements plays an important role in guiding user interaction. Well-designed components make tasks simple and efficient for users. For example, a clear navigation bar helps users move easily through a website, while properly designed buttons encourage users to take action. This week helped me explore how different UI elements work together to create a smooth and consistent user experience.</p>`},
+
+  { week:'Week 03 · Jan 25, 2026', title:'Creative design experiments',
+    imageUrl:'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&q=80',
+    tags:['Rules','Experiments','Possibilities'],
+    body:`<p>Design is not only about following rules but also about exploring new possibilities. Experimentation allows designers to test different layouts, typography styles, color combinations, and animations. Through experimentation, designers can discover unique visual solutions and improve their creativity. Trying new ideas helps designers develop their personal style and understand what works best for users. This week focused on exploring creative concepts and understanding how experimentation plays a key role in the design process.</p>`}
+];
+
+const galleryItems = [
+  { title:'User Decides In Seconds', sub:'Fact 01',
+    imageUrl:'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&q=80',
+    tags:['time','first impression','users'],
+    body:`<p>Studies show that users form an opinion about a website within a few seconds. This means the first impression of layout, colors, and typography plays a huge role. If the interface looks confusing or unattractive, users may leave the website immediately without exploring the content.</p>`},
+
+  { title:'Simpler Interface Works Better', sub:'Fact 02',
+    imageUrl:'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=1200&q=80',
+    tags:['Design approach','options','decisions'],
+    body:`<p>Many successful digital products follow a simple design approach. When users see too many options, they often feel overwhelmed and take longer to make decisions. Clean layouts and minimal design help users focus on what really matters.</p>`},
+
+  { title:'Color Influences User Behaviour', sub:'Fact 03',
+    imageUrl:'https://images.unsplash.com/photo-1541462608143-67571c6738dd?w=1200&q=80',
+    tags:['colors','trust','readability'],
+    body:`<p>Colors can influence how users feel and act. For example, blue is commonly used in technology products because it represents trust and reliability. Red often creates urgency and is used for notifications or alerts. Designers carefully choose colors to guide user emotions and actions.</p>`},
+
+  { title:'White Space Improves Readability', sub:'Fact 04',
+    imageUrl:'https://images.unsplash.com/photo-1611532736597-de2d4265fba3?w=1200&q=80',
+    tags:['negative space','Focus','empty space'],
+    body:`<p>White space (also called negative space) is the empty space around elements in a design. Instead of being wasted space, it actually improves readability and helps users focus on important content. Many modern websites use large amounts of white space to create clean and elegant layouts.</p>`},
+
+  { title:'People Scan Instead Of Reading', sub:'Fact 05',
+    imageUrl:'https://images.unsplash.com/photo-1522542550221-31fd19575a2d?w=1200&q=80',
+    tags:['Read','content','structure'],
+    body:`<p>Most users do not read every word on a webpage. Instead, they quickly scan headings, highlights, and visual elements. Because of this behavior, designers structure content using clear headings, short paragraphs, and visual hierarchy.</p>`},
+
+  { title:'Small Animations Improve Experience', sub:'Fact 06',
+    imageUrl:'https://images.unsplash.com/photo-1510759395231-72b17d622279?w=1200&q=80',
+    tags:['Animations','responsive','interactive'],
+    body:`<p>Small animations or microinteractions make interfaces feel more responsive. For example, a button slightly changing color when hovered over or a small loading animation gives users feedback that their action has been recognized. These details make digital products feel more interactive.</p>`},
+
+  { title:'Familiar DesignS Feels Easier', sub:'Fact 07',
+    imageUrl:'https://images.unsplash.com/photo-1558655146-9f40138edfeb?w=1200&q=80',
+    tags:['common patterns','unusual design','familiar'],
+    body:`<p>Users prefer designs that feel familiar. When websites follow common patterns such as navigation bars at the top or recognizable icons, users can understand them quickly. Unusual designs might look creative but can sometimes confuse users.</p>`},
+
+  { title:'Good Designs Often Feel Invisible', sub:'Fact 08',
+    imageUrl:'https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=1200&q=80',
+    tags:['Easy task','Experience','Good design'],
+    body:`<p>One surprising fact about design is that when it works well, users barely notice it. They simply complete their tasks easily without thinking about the interface. Good design quietly guides users and removes obstacles from their experience.</p>`}
+];
+
+let currentIdx  = -1;
+let currentType = 'journal';
+
+/* ── PRELOADER ── */
+let loadProgress=0;
+const preCount=document.getElementById('pre-count');
+const preFill=document.getElementById('pre-bar-fill');
+const preStatus=document.getElementById('pre-status');
+const statuses=['Loading assets...','Initializing WebGL...','Building interface...','Almost ready...','Launching...'];
+let statusIdx=0;
+const loadInterval=setInterval(()=>{
+  loadProgress+=Math.random()*8+2;
+  if(loadProgress>=100){loadProgress=100;clearInterval(loadInterval);}
+  preCount.textContent=Math.floor(loadProgress);
+  preFill.style.width=loadProgress+'%';
+  if(loadProgress>statusIdx*22&&statusIdx<statuses.length) preStatus.textContent=statuses[statusIdx++];
+  if(loadProgress>=100){
+    setTimeout(()=>{
+      gsap.to('#preloader',{opacity:0,duration:0.8,onComplete:()=>{document.getElementById('preloader').style.display='none';startHeroAnim();}});
+    },300);
+  }
+},60);
+
+function startHeroAnim(){
+  const tl=gsap.timeline();
+  tl.to('.hero-title .word',{y:0,duration:1.1,stagger:0.15,ease:'expo.out'})
+    .to('.hero-eyebrow',{opacity:1,y:0,duration:0.7,ease:'power3.out'},'-=0.4')
+    .to('.hero-sub',{opacity:1,y:0,duration:0.7,ease:'power3.out'},'-=0.3')
+    .to('.hero-cta',{opacity:1,y:0,duration:0.6,ease:'power3.out'},'-=0.2')
+    .to('.hero-scroll-hint',{opacity:1,duration:0.6},'-=0.3')
+    .to('.hero-num',{opacity:1,duration:0.6},'-=0.4');
+}
+
+(function initWebGL(){
+  const canvas=document.getElementById('webgl-canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,100);
+  camera.position.z=3;
+  const count=3000,positions=new Float32Array(count*3),colors=new Float32Array(count*3);
+  const neonColors=[[0,1,0.78],[1,0.18,0.47],[0.48,0.18,1],[1,0.67,0]];
+  for(let i=0;i<count;i++){
+    positions[i*3]=(Math.random()-0.5)*12;positions[i*3+1]=(Math.random()-0.5)*12;positions[i*3+2]=(Math.random()-0.5)*8;
+    const c=neonColors[Math.floor(Math.random()*neonColors.length)];
+    colors[i*3]=c[0];colors[i*3+1]=c[1];colors[i*3+2]=c[2];
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  const mat=new THREE.PointsMaterial({size:0.018,vertexColors:true,transparent:true,opacity:0.6,sizeAttenuation:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  const particles=new THREE.Points(geo,mat); scene.add(particles);
+  const toruGeo=new THREE.TorusGeometry(1.5,0.4,16,60);
+  const toruMat=new THREE.MeshBasicMaterial({color:0x00ffc8,wireframe:true,transparent:true,opacity:0.03});
+  const torus=new THREE.Mesh(toruGeo,toruMat); torus.position.set(3,-1,-2); scene.add(torus);
+  const icoGeo=new THREE.IcosahedronGeometry(0.8,1);
+  const icoMat=new THREE.MeshBasicMaterial({color:0xff2d78,wireframe:true,transparent:true,opacity:0.04});
+  const ico=new THREE.Mesh(icoGeo,icoMat); ico.position.set(-4,2,-1); scene.add(ico);
+  let mouseX=0,mouseY=0;
+  document.addEventListener('mousemove',e=>{mouseX=(e.clientX/window.innerWidth-0.5)*2;mouseY=(e.clientY/window.innerHeight-0.5)*2;});
+  let t=0;
+  function animate(){
+    requestAnimationFrame(animate);t+=0.0008;
+    particles.rotation.y=t*0.3+mouseX*0.05;particles.rotation.x=mouseY*0.03;
+    torus.rotation.x=t*0.4;torus.rotation.y=t*0.6;
+    ico.rotation.x=t*0.5;ico.rotation.z=t*0.3;
+    camera.position.x+=(mouseX*0.3-camera.position.x)*0.02;
+    camera.position.y+=(-mouseY*0.3-camera.position.y)*0.02;
+    renderer.render(scene,camera);
+  }
+  animate();
+  window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
+})();
+
+const dot=document.getElementById('cursor-dot');
+const ring=document.getElementById('cursor-ring');
+let rX=0,rY=0,dX=0,dY=0,pt=0;
+const neonCols=['#00ffc8','#ff2d78','#7b2fff','#ffaa00'];
+document.addEventListener('mousemove',e=>{
+  dX=e.clientX;dY=e.clientY;
+  dot.style.left=dX+'px';dot.style.top=dY+'px';
+  pt++;
+  if(pt%3===0){
+    const p=document.createElement('div');p.className='particle';
+    const s=Math.random()*6+2;
+    p.style.cssText=`left:${e.clientX}px;top:${e.clientY}px;width:${s}px;height:${s}px;background:${neonCols[Math.floor(Math.random()*neonCols.length)]};box-shadow:0 0 ${s*2}px currentColor;`;
+    document.body.appendChild(p);setTimeout(()=>p.remove(),800);
+  }
+});
+(function animRing(){rX+=(dX-rX)*0.1;rY+=(dY-rY)*0.1;ring.style.left=rX+'px';ring.style.top=rY+'px';requestAnimationFrame(animRing);})();
+document.querySelectorAll('a,button,.j-card,.masonry-item,.btn-glow,.btn-submit,.nav-items a,.social-item,.lb-close').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{dot.classList.add('hovered');ring.classList.add('hovered');});
+  el.addEventListener('mouseleave',()=>{dot.classList.remove('hovered');ring.classList.remove('hovered');});
+});
+
+window.addEventListener('scroll',()=>{
+  const pct=(window.scrollY/(document.body.scrollHeight-window.innerHeight))*100;
+  document.getElementById('progress-fill').style.width=pct+'%';
+});
+
+function openLightboxCommon(item, type, idx){
+  currentIdx=idx; currentType=type;
+  document.getElementById('lb-week').textContent = item.week || item.sub || '';
+  document.getElementById('lb-title').textContent = item.title;
+  document.getElementById('lb-body').innerHTML = item.body;
+  document.getElementById('lb-meta').innerHTML = item.tags.map(t=>`<span class="lb-tag">${t}</span>`).join('');
+
+  const inner = document.getElementById('lb-image-inner');
+  inner.style.backgroundImage = `url('${item.imageUrl}')`;
+
+  const lb=document.getElementById('lightbox');
+  lb.classList.add('active');
+  document.body.style.overflow='hidden';
+  gsap.fromTo('.lb-text-panel',{x:60,opacity:0},{x:0,opacity:1,duration:0.8,ease:'power3.out',delay:0.15});
+  gsap.from('#lb-week,#lb-title,#lb-body,#lb-meta',{y:30,opacity:0,stagger:0.1,duration:0.6,ease:'power3.out',delay:0.25});
+}
+
+function openLightbox(idx){ openLightboxCommon(entries[idx],'journal',idx); }
+function openGalleryLightbox(idx){ openLightboxCommon(galleryItems[idx],'gallery',idx); }
+
+function closeLightbox(){
+  const lb=document.getElementById('lightbox');
+  gsap.to(lb,{opacity:0,duration:0.35,ease:'power2.in',onComplete:()=>{lb.classList.remove('active');lb.style.opacity='';document.body.style.overflow='';}});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
+
+gsap.from('.j-card',{scrollTrigger:{trigger:'#journal',start:'top 70%'},y:80,opacity:0,duration:0.9,stagger:{each:0.12,from:'start'},ease:'power3.out'});
+document.querySelectorAll('.masonry-img').forEach((img,i)=>{gsap.to(img,{scrollTrigger:{trigger:img.closest('.masonry-item'),scrub:1.5},y:i%2===0?-30:30,ease:'none'});});
+gsap.from('.masonry-item',{scrollTrigger:{trigger:'#gallery',start:'top 70%'},opacity:0,scale:0.95,duration:0.8,stagger:{each:0.08,from:'random'},ease:'power2.out'});
+
+document.querySelectorAll('.thought-block').forEach((block,i)=>{
+  ScrollTrigger.create({trigger:block,start:'top 75%',onEnter:()=>block.classList.add('revealed')});
+  gsap.fromTo(block.querySelector('.thought-text'),{x:i%2===0?-40:40,opacity:0},{scrollTrigger:{trigger:block,start:'top 75%',toggleActions:'play none none reverse'},x:0,opacity:1,duration:0.9,ease:'power3.out'});
+});
+
+['#journal-heading','.gallery-heading','.contact-title','.about-name'].forEach(sel=>{
+  const el=document.querySelector(sel);
+  if(el) ScrollTrigger.create({trigger:el,start:'top 80%',onEnter:()=>gsap.from(el,{opacity:0,y:50,duration:0.8,ease:'power3.out'})});
+});
+
+const portrait=document.getElementById('about-portrait');
+portrait.addEventListener('mousemove',e=>{
+  const r=portrait.getBoundingClientRect();
+  gsap.to(portrait,{rotationY:(e.clientX-r.left)/r.width*18-9,rotationX:-((e.clientY-r.top)/r.height*18-9),transformPerspective:800,ease:'power2.out',duration:0.4});
+});
+portrait.addEventListener('mouseleave',()=>gsap.to(portrait,{rotationY:0,rotationX:0,duration:0.6,ease:'elastic.out(1,0.5)'}));
+
+document.querySelectorAll('.j-card').forEach(card=>{
+  card.addEventListener('mousemove',e=>{
+    const r=card.getBoundingClientRect();
+    gsap.to(card,{rotationY:(e.clientX-r.left)/r.width*12-6,rotationX:-((e.clientY-r.top)/r.height*12-6),transformPerspective:900,ease:'power1.out',duration:0.3});
+  });
+  card.addEventListener('mouseleave',()=>gsap.to(card,{rotationY:0,rotationX:0,duration:0.7,ease:'elastic.out(1,0.4)'}));
+});
+
+document.querySelectorAll('.masonry-item').forEach(item=>{
+  item.addEventListener('mousemove',e=>{
+    const r=item.getBoundingClientRect();
+    item.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');
+    item.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%');
+  });
+});
+
+gsap.to('.hero-content',{scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:1},y:150,opacity:0,ease:'none'});
+gsap.to('.hero-scroll-hint',{scrollTrigger:{trigger:'#hero',start:'top top',end:'30% top',scrub:1},opacity:0,y:20,ease:'none'});
+ScrollTrigger.create({start:'top -80',onUpdate:self=>{const nav=document.getElementById('nav');if(self.direction===1){nav.style.background='rgba(2,3,5,0.9)';nav.style.backdropFilter='blur(20px)';}else{nav.style.background='transparent';nav.style.backdropFilter='none';}}});
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    const t=document.querySelector(a.getAttribute('href'));
+    if(!t)return;e.preventDefault();
+    gsap.to(window,{scrollTo:t.getBoundingClientRect().top+window.scrollY-80,duration:1.2,ease:'expo.inOut'});
+  });
+});
+
+['◇','△','○','□','⬡'].forEach(ch=>{
+  const el=document.createElement('div');el.className='float-el';el.textContent=ch;
+  el.style.cssText=`font-size:${Math.random()*60+30}px;left:${Math.random()*90+5}%;top:${Math.random()*80+10}%;color:rgba(0,255,200,0.05);font-family:monospace;--dur:${Math.random()*6+6}s;--lift:-${Math.random()*30+10}px;--rot:${Math.random()*20-10}deg;--rot2:${Math.random()*20-10}deg;`;
+  document.body.appendChild(el);
+});
+
+class TextScramble{
+  constructor(el){this.el=el;this.chars='!<>-_\\/[]{}—=+*^?#________';this.update=this.update.bind(this);}
+  setText(t){const old=this.el.innerText,len=Math.max(old.length,t.length),p=new Promise(r=>this.resolve=r);this.queue=[];for(let i=0;i<len;i++){const from=old[i]||'',to=t[i]||'',start=Math.floor(Math.random()*20),end=start+Math.floor(Math.random()*20);this.queue.push({from,to,start,end});}cancelAnimationFrame(this.frameRequest);this.frame=0;this.update();return p;}
+  update(){let out='',complete=0;for(let i=0,n=this.queue.length;i<n;i++){let{from,to,start,end,char}=this.queue[i];if(this.frame>=end){complete++;out+=to;}else if(this.frame>=start){if(!char||Math.random()<0.28)this.queue[i].char=char=this.chars[Math.floor(Math.random()*this.chars.length)];out+=`<span style="color:var(--neon);opacity:0.6">${char}</span>`;}else{out+=from;}}this.el.innerHTML=out;if(complete!==this.queue.length){this.frameRequest=requestAnimationFrame(this.update);this.frame++;}else{this.resolve();}}
+}
+document.querySelectorAll('.nav-items a').forEach(link=>{
+  const s=new TextScramble(link),orig=link.textContent;
+  link.addEventListener('mouseenter',()=>s.setText(orig));
+});
+
+gsap.utils.toArray('.section-num').forEach(num=>{ScrollTrigger.create({trigger:num,start:'top 80%',onEnter:()=>gsap.from(num,{opacity:0,x:-20,duration:0.5,ease:'power2.out'})});});
+let lastScroll=0;
+window.addEventListener('scroll',()=>{const d=Math.abs(window.scrollY-lastScroll);lastScroll=window.scrollY;if(d>5){dot.style.boxShadow=`0 0 ${20+d}px var(--neon),0 0 ${40+d*2}px var(--neon)`;clearTimeout(dot._gt);dot._gt=setTimeout(()=>{dot.style.boxShadow='0 0 12px var(--neon),0 0 24px var(--neon)';},200);}});
+</script>
+</body>
+</html>
